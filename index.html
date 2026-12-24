@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minha Voz</title>
+<meta name="claude:search" content="Prancha de comunicação alternativa em português. A pessoa toca em figuras para montar uma frase e ouvi-la em voz alta, e pode criar novos cartões. Também conhecida como CAA ou AAC.">
+<style>
+:root{--bg:#eef3f4;--card:#fff;--ink:#172a30;--p:#ffe27a;--v:#a8e0a0;--c:#a9d4f5;--s:#f5c2dc;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101b1f;--card:#1c2c32;--ink:#eef6f7;--p:#665414;--v:#285c28;--c:#1f4f73;--s:#70324f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101b1f;--card:#1c2c32;--ink:#eef6f7;--p:#665414;--v:#285c28;--c:#1f4f73;--s:#70324f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem system-ui,sans-serif}
+main{max-width:60rem;margin:auto;padding:.75rem}
+#frase{display:flex;gap:.4rem;overflow-x:auto;min-height:6rem;background:var(--card);border:3px solid var(--ink);border-radius:1rem;padding:.4rem}
+#frase span{text-align:center;min-width:4.5rem;font-weight:700}#frase b{display:block;font-size:2.5rem}
+.row{display:flex;gap:.5rem;margin:.6rem 0;flex-wrap:wrap}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:.8rem;padding:.7rem;cursor:pointer}
+button:focus-visible{outline:4px solid #e0700b}
+.row button{flex:1}
+#grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));gap:.6rem}
+#grade button{min-height:7rem}#grade b{display:block;font-size:3rem}
+.p{background:var(--p)}.v{background:var(--v)}.c{background:var(--c)}.s{background:var(--s)}
+details{margin-top:1.5rem}input,select{font:inherit;padding:.5rem;max-width:100%}
+</style>
+</head>
+<body>
+<main>
+<div id="frase" aria-live="polite" aria-label="Frase montada"></div>
+<div class="row"><button id="falar">🔊 Falar</button><button id="voltar">⌫ Apagar</button><button id="limpar">🗑️ Limpar</button></div>
+<div class="row" id="rapidas"></div>
+<div id="grade"></div>
+<details>
+<summary>Área do adulto: criar cartão</summary>
+<div class="row"><input id="ne" placeholder="Emoji" size="5" aria-label="Emoji"><input id="nt" placeholder="Palavra" aria-label="Palavra"><select id="nc" aria-label="Tipo"><option value="c">Coisa</option><option value="v">Ação</option><option value="p">Pessoa</option><option value="s">Sentimento</option></select></div>
+<button id="add">Adicionar cartão</button> <button id="del">Remover último criado</button>
+<p id="aviso" role="status"></p>
+</details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const base="p🙋Eu,p👩Mamãe,p👨Papai,v🤲Quero,v🚫Não quero,v🍽️Comer,v🥤Beber,v🧸Brincar,v😴Dormir,v🚶Passear,c💧Água,c🍎Fruta,c🍞Pão,c🚽Banheiro,c🏠Casa,c⚽Bola,s😀Feliz,s😢Triste,s😠Bravo,s😨Medo,s🥱Cansado,s🔊Muito barulho".split(",").map(x=>{const t=x.slice(1),i=t.search(/[A-Za-zÁ-ú]/);return{c:x[0],e:t.slice(0,i),t:t.slice(i)}});
+const rapidas=[["✅","Sim"],["❌","Não"],["🆘","Me ajuda"],["🤕","Está doendo"],["✋","Parar"]];
+let meus=[],frase=[];
+try{meus=JSON.parse(localStorage.getItem("cartoes"))||[]}catch(e){}
+function falar(texto){
+  if(!window.speechSynthesis){$("aviso").textContent="Este navegador não tem voz.";return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(texto);u.lang="pt-BR";u.rate=.85;speechSynthesis.speak(u);
+}
+function botao(e,t,c,acao){
+  const b=document.createElement("button"),i=document.createElement("b");
+  b.className=c;i.textContent=e;b.append(i,t);b.onclick=acao;return b;
+}
+function mostrar(){
+  $("frase").replaceChildren(...frase.map(k=>{const s=document.createElement("span"),i=document.createElement("b");i.textContent=k.e;s.append(i,k.t);return s}));
+  $("frase").scrollLeft=1e6;
+}
+function grade(){
+  $("grade").replaceChildren(...base.concat(meus).map(k=>botao(k.e,k.t,k.c,()=>{frase.push(k);mostrar();falar(k.t)})));
+}
+function salvar(){
+  try{localStorage.setItem("cartoes",JSON.stringify(meus));$("aviso").textContent="Salvo neste aparelho."}
+  catch(e){$("aviso").textContent="Não foi possível salvar neste aparelho."}
+  grade();
+}
+rapidas.forEach(([e,t])=>$("rapidas").append(botao(e,t,"",()=>falar(t))));
+$("falar").onclick=()=>falar(frase.map(k=>k.t).join(" "));
+$("voltar").onclick=()=>{frase.pop();mostrar()};
+$("limpar").onclick=()=>{frase=[];mostrar()};
+$("add").onclick=()=>{
+  const t=$("nt").value.trim();
+  if(!t){$("aviso").textContent="Digite a palavra do cartão.";return}
+  meus.push({e:$("ne").value.trim()||"⭐",t,c:$("nc").value});$("nt").value=$("ne").value="";salvar();
+};
+$("del").onclick=()=>{meus.pop();salvar()};
+grade();
+</script>
+</body>
+</html>
